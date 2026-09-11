@@ -108,8 +108,8 @@ This API fetches data from Open-Meteo, normalizes the payload, caches results, a
 
 ### Requirements
 
-- Node.js `18+`
-- npm `9+`
+- Node.js `20.19+` or `22.12+`
+- npm
 
 ### Install
 
