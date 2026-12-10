@@ -17,7 +17,7 @@ const POLLUTANTS: PollutantType[] = ["AQI", "PM2.5", "PM10", "NO2", "O3"];
 
 export function IndiaHeatmap() {
   const { ref, inView } = useInView(0.2);
-  const [activePollutant, setActivePollutant] = useURLState("pollutant", "AQI" as PollutantType);
+  const [activePollutant, setActivePollutant] = useURLState("pollutant", "AQI", POLLUTANTS);
   const [mobile, setMobile] = useState(false);
   
   const { hoveredCity, setHoveredCity, setSelectedCity } = useDashboardStore();

@@ -14,18 +14,18 @@ import { useLastUpdated } from "@/hooks/useLastUpdated";
 import { useURLState } from "@/hooks/useURLState";
 
 const cities = ["Delhi", "Mumbai", "Kolkata", "Bengaluru", "Chennai"];
+const cityValues = cities.map((city) => city.toLowerCase());
 
 export function CityComparison() {
   // U8: URL state persistence — ?city=mumbai
-  const [activeCity, setActiveCity] = useURLState("city", "delhi");
+  const [activeCity, setActiveCity] = useURLState("city", "delhi", cityValues);
   const { relativeLabel } = useLastUpdated();
 
   // Listen for external city-select events (e.g. from Command Palette)
   useEffect(() => {
     const handler = (e: Event) => {
       const city = (e as CustomEvent<{ city: string }>).detail.city.toLowerCase();
-      const validCities = cities.map((c) => c.toLowerCase());
-      if (validCities.includes(city)) setActiveCity(city);
+      if (cityValues.includes(city)) setActiveCity(city);
     };
     window.addEventListener("airlens:city-select", handler);
     return () => window.removeEventListener("airlens:city-select", handler);
