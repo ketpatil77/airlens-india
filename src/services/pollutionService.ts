@@ -90,25 +90,28 @@ export function estimateAQIFromPM25(pm25: number) {
 }
 
 export function normalizeOpenAQResults(results: OpenAQResult[]): NormalizedPollutionData | null {
-  if (!results.length) {
+  if (!Array.isArray(results) || !results.length) {
     return null;
   }
 
   const normalized: NormalizedPollutionData = { ...EMPTY_POLLUTION };
   let latestTimestamp = "";
+  let hasMeasurement = false;
 
   for (const result of results) {
-    if (!normalized.location && result.location) {
+    if (!normalized.location && result?.location) {
       normalized.location = result.location;
     }
 
-    for (const measurement of result.measurements ?? []) {
-      const key = getParameterKey(measurement.parameter);
-      if (!key || typeof measurement.value !== "number") {
+    if (!Array.isArray(result?.measurements)) continue;
+    for (const measurement of result.measurements) {
+      const key = typeof measurement?.parameter === "string" ? getParameterKey(measurement.parameter) : null;
+      if (!key || typeof measurement.value !== "number" || !Number.isFinite(measurement.value)) {
         continue;
       }
 
       normalized[key] = measurement.value;
+      hasMeasurement = true;
 
       if (measurement.lastUpdated && measurement.lastUpdated > latestTimestamp) {
         latestTimestamp = measurement.lastUpdated;
@@ -116,6 +119,7 @@ export function normalizeOpenAQResults(results: OpenAQResult[]): NormalizedPollu
     }
   }
 
+  if (!hasMeasurement) return null;
   normalized.timestamp = latestTimestamp || undefined;
   return normalized;
 }
