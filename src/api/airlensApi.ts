@@ -72,47 +72,48 @@ export async function getUnifiedCityAirQuality(city: string): Promise<CityAirQua
     throw new Error(`Unsupported city: ${city}`);
   }
 
-  try {
-    const hourly = await getAQIForecast(meta.lat, meta.lng);
-    const startIndex = getHourlyStartIndex(hourly?.time);
-    const forecastPoint = hourly?.time?.length
-      ? {
-          pm25: toFiniteNumber(hourly.pm2_5?.[startIndex], fallback.pm25),
-          pm10: toFiniteNumber(hourly.pm10?.[startIndex], fallback.pm10),
-          no2: toFiniteNumber(hourly.nitrogen_dioxide?.[startIndex], fallback.no2),
-          so2: toFiniteNumber(hourly.sulphur_dioxide?.[startIndex], fallback.so2),
-          co: toFiniteNumber(hourly.carbon_monoxide?.[startIndex], fallback.co),
-          o3: toFiniteNumber(hourly.ozone?.[startIndex], fallback.o3),
-          timestamp: hourly.time?.[startIndex],
-        }
-      : null;
+  const [forecastResult, openAQResult] = await Promise.allSettled([
+    getAQIForecast(meta.lat, meta.lng),
+    getCityAQI(getOpenAQCityName(city)),
+  ]);
 
-    const forecastCity = forecastPoint ? mergeCityAQI(fallback, forecastPoint) : fallback;
+  const hourly = forecastResult.status === "fulfilled" ? forecastResult.value : null;
+  const startIndex = getHourlyStartIndex(Array.isArray(hourly?.time) ? hourly.time : undefined);
+  const forecastPoint = Array.isArray(hourly?.time) && hourly.time.length
+    ? {
+        pm25: toFiniteNumber(hourly.pm2_5?.[startIndex], fallback.pm25),
+        pm10: toFiniteNumber(hourly.pm10?.[startIndex], fallback.pm10),
+        no2: toFiniteNumber(hourly.nitrogen_dioxide?.[startIndex], fallback.no2),
+        so2: toFiniteNumber(hourly.sulphur_dioxide?.[startIndex], fallback.so2),
+        co: toFiniteNumber(hourly.carbon_monoxide?.[startIndex], fallback.co),
+        o3: toFiniteNumber(hourly.ozone?.[startIndex], fallback.o3),
+        timestamp: hourly.time[startIndex],
+      }
+    : null;
 
-    const results = await getCityAQI(getOpenAQCityName(city));
-    const pollution = normalizeOpenAQResults(results);
-
-    if (!pollution) {
-      return {
-        city: ensureValidCityAQI(forecastCity, fallback),
-        source: forecastPoint ? "forecast" : "fallback",
-        message: forecastPoint ? undefined : "AQI unavailable",
-      };
-    }
-
-    const mergedCity = mergeCityAQI(forecastCity, pollution);
-
+  const forecastCity = forecastPoint ? mergeCityAQI(fallback, forecastPoint) : fallback;
+  const pollution = openAQResult.status === "fulfilled" ? normalizeOpenAQResults(openAQResult.value) : null;
+  if (pollution) {
     return {
-      city: ensureValidCityAQI(mergedCity, fallback),
+      city: ensureValidCityAQI(mergeCityAQI(forecastCity, pollution), fallback),
       source: "api",
     };
-  } catch (error) {
+  }
+  if (forecastPoint) {
     return {
-      city: ensureValidCityAQI(fallback, fallback),
-      source: "fallback",
-      message: error instanceof Error ? error.message : "AQI unavailable",
+      city: ensureValidCityAQI(forecastCity, fallback),
+      source: "forecast",
     };
   }
+
+  const error = forecastResult.status === "rejected"
+    ? forecastResult.reason
+    : openAQResult.status === "rejected" ? openAQResult.reason : undefined;
+  return {
+    city: ensureValidCityAQI(fallback, fallback),
+    source: "fallback",
+    message: error instanceof Error ? error.message : "AQI unavailable",
+  };
 }
 
 export async function getUnifiedCitiesAirQuality(cities: string[]) {
